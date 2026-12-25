@@ -1,0 +1,41 @@
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unpack the site
+        run: |
+          shopt -s nullglob
+          parts=(site-*.zip)
+          if [ ${#parts[@]} -eq 0 ]; then
+            echo "There are no site-*.zip files in the repository yet."
+            exit 1
+          fi
+          mkdir -p _site
+          for part in "${parts[@]}"; do unzip -q -o "$part" -d _site; done
+          test -f _site/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5
